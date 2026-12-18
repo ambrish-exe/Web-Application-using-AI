@@ -1,33 +1,52 @@
 # Lost & Found Matcher
 
-A centralized, privacy-first campus web platform where students report lost and found items and an automatic weighted matching engine detects, scores, and explains potential matches.
+## Overview
+
+**Lost & Found Matcher** is a centralized, privacy-first campus web platform that allows students to post descriptions of lost or found items and automatically identifies, scores, and explains potential matches between them.
+
+The project simplifies the process of recovering lost belongings within a college campus by providing a centralized platform where users can report missing items, discover items found by others, verify ownership securely through private claim proof, and manage recovery workflows.
 
 ---
 
 ## Problem Statement
 
-On college campuses, lost items are scattered across departmental offices, social media chats, and physical bulletin boards. Students who lose an item rarely know whether someone has already found it, and finders lack a structured way to verify ownership without exposing personal contact details.
+On college campuses, students frequently lose personal belongings such as ID cards, water bottles, books, wallets, keys, and electronics. Recovering these belongings is difficult because information about lost and found items is often scattered across informal chat groups, departmental offices, notice boards, or disconnected channels.
 
-## Proposed Solution
-
-**Lost & Found Matcher** centralizes campus lost and found reporting into a single web application powered by Next.js, TypeScript, Tailwind CSS, and Supabase (PostgreSQL, Authentication, and Storage). Whenever a new lost or found report is created or updated, the server-side matching engine automatically compares it against active opposite-type reports, stores explainable similarity scores, and notifies both users.
+There is a need for a centralized, structured campus system that lets students report lost and found items and automatically highlights potential matches between reports.
 
 ---
 
-## Features
+## Proposed Solution
 
-- **Landing Page & Live Statistics**: Hero search, direct Report Lost / Report Found actions, How It Works overview, recently reported items, and live PostgreSQL counts.
-- **Authentication & User Profiles**: Sign up, sign in, sign out, password reset flow, profile management, avatar upload, and personal report/claim history.
-- **Lost & Found Reporting**: Separate, consistent forms for lost and found items with category selection, campus location suggestions, date validation, distinctive attributes (`color`, `brand`, `model`), and image uploads to Supabase Storage (JPEG, PNG, WebP up to 5 MB).
-- **Browse & Search Directory**: Full-text keyword filtering, Lost/Found toggle, category, location, date range filters, newest/oldest sorting, and Grid/List views with dedicated item detail pages.
+**Lost & Found Matcher** addresses this problem by providing a full-stack campus recovery platform powered by Next.js, TypeScript, Tailwind CSS, and Supabase (PostgreSQL, Authentication, and Storage), where users can:
+
+- Post structured descriptions and photos of items they have lost or found.
+- Browse, search, and filter active lost and found reports across campus locations.
+- Automatically detect and highlight potential matches between lost and found item descriptions using weighted similarity scoring.
+- Submit private identifying proof through a claim and recovery workflow without exposing personal contact information publicly.
+
+---
+
+## Objective
+
+To create a simple, secure, and centralized campus-based solution that improves communication between students and makes recovering lost belongings faster, more accurate, and privacy-preserving.
+
+---
+
+## Core Functionality & Implemented Features
+
+- **Landing Page & Live Statistics**: Hero search bar, direct Report Lost / Report Found actions, How It Works overview, recently reported items, and live PostgreSQL metrics.
+- **Authentication & User Profiles**: Sign up, sign in, sign out, forgot/reset password flow, profile management, avatar upload, and personal report/claim history.
+- **Lost & Found Reporting**: Separate, consistent forms for lost and found items with category selection, campus location suggestions, date validation, distinctive attributes (`color`, `brand`, `model`), and image uploads to Supabase Storage (JPEG, PNG, WebP with MIME, magic-byte signature, and size validation).
+- **Browse & Search Directory**: Keyword search, Lost/Found filter, category, location, date range filters, newest/oldest sorting, Grid/List views, and dedicated item detail pages.
 - **Automatic Weighted Matching Engine**:
-  - Compares Lost reports exclusively against active/matched Found reports.
+  - Compares Lost reports exclusively against active/matched Found reports (and vice versa).
   - Calculates a 0–100 similarity score with High (`>= 75`), Medium (`>= 52`), and Low (`>= 35`) confidence indicators.
   - Displays score breakdowns, common keywords, and human-readable matching reasons.
   - Excludes claimed, closed, or flagged reports and prevents duplicate match pairs.
-- **Claim & Recovery Workflow**: Claimants submit private identifying proof; finders or admins review claims (`pending`, `approved`, `rejected`) and approve recovery without exposing private email addresses publicly.
+- **Claim & Recovery Workflow**: Claimants submit private identifying proof; finders or admins review claims (`pending`, `approved`, `rejected`) without self-approval or reviewer impersonation, and approve recovery securely.
 - **In-App Notifications**: Database-backed notifications for newly detected matches, incoming claims, claim decisions, and report status updates.
-- **Admin Operations Console**: Role-restricted (`admin` / `moderator`) dashboard to manage reports, review pending claims, moderate flagged content, manage user roles/status, and trigger full campus match re-scans.
+- **Admin Operations Console**: Role-restricted (`admin` / `moderator`) dashboard to manage reports, review pending claims, moderate flagged content, manage user roles/suspension (`admin` only), and trigger campus-wide match re-scans.
 - **Light & Dark Mode**: Responsive SaaS-style interface across desktop, tablet, and mobile viewports.
 
 ---
@@ -67,16 +86,21 @@ src/
 │   └── ui/                  # Reusable Button, Input, Select, Textarea, Card, Badge, Modal, Toast, EmptyState
 ├── hooks/                   # Client hooks (useTheme)
 ├── lib/
-│   ├── auth/                # Server session & role helpers
-│   ├── data/                # Server queries & unified mappers
+│   ├── auth/                # Server session, active-user check, & role helpers
+│   ├── data/                # Server queries, service-role profile hydration, & unified mappers
 │   ├── matching/            # WeightedTextMatcher engine & matching persistence service
 │   ├── notifications/       # Notification creation helper
 │   ├── supabase/            # Browser, server, service-role, and storage helpers
-│   └── validations/         # Zod schemas & image validation
+│   └── validations/         # Zod schemas, trusted Storage URL checks, & image signature validation
 ├── types/                   # TypeScript interfaces aligned with PostgreSQL schema
 └── proxy.ts                 # Next.js 16 session refresh & protected route guard
 supabase/
-├── migrations/0001_initial_schema.sql
+├── migrations/
+│   ├── 0001_initial_schema.sql
+│   ├── 0002_harden_public_profiles_view.sql
+│   ├── 0003_fix_database_permissions.sql
+│   ├── 0004_security_hardening.sql
+│   └── 0005_storage_delete_active_users.sql
 └── seed.sql
 ```
 
@@ -84,7 +108,7 @@ supabase/
 
 ## How the Matching Algorithm Works
 
-The matching engine (`src/lib/matching/engine.ts`) implements a modular `MatcherProvider` interface (`WeightedTextMatcher`) using genuine text and attribute comparison (no random numbers or unimplemented AI claims):
+The matching engine (`src/lib/matching/engine.ts`) implements a modular `MatcherProvider` interface (`WeightedTextMatcher`) using genuine text and attribute comparison (no random scores or unimplemented AI claims):
 
 1. **Tokenization & Normalization**: Lowercases text, removes punctuation and common stopwords, singularizes simple plurals (`bottles` -> `bottle`), and maps common campus synonyms (`hydroflask`/`thermos` -> `bottle`, `lib` -> `library`).
 2. **Item Name Similarity (30% default weight)**: Blends Jaccard token overlap (45%) with Levenshtein-based fuzzy token alignment (55%) to tolerate minor typos.
@@ -109,8 +133,8 @@ cp .env.example .env.local
 | Variable | Required | Description |
 | --- | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | Yes | Your Supabase project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | Your Supabase anon/public key |
-| `SUPABASE_SERVICE_ROLE_KEY` | Recommended | Server-only key used for cross-user match persistence, notifications, and admin actions |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | Your Supabase anon/publishable key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Yes | Server-only secret key used for `public_profiles` hydration, cross-user match persistence, notifications, and admin actions |
 | `NEXT_PUBLIC_APP_URL` | Yes | Application base URL (e.g. `http://localhost:3000`) |
 | `MATCH_WEIGHT_NAME` | No | Default `0.30` |
 | `MATCH_WEIGHT_DESCRIPTION` | No | Default `0.25` |
@@ -123,17 +147,16 @@ cp .env.example .env.local
 
 ---
 
-## Database Setup
+## Database Setup (Migrations `0001`–`0005`)
 
 1. Create a new project in [Supabase](https://supabase.com).
-2. Open the **SQL Editor** in your Supabase dashboard.
-3. Run the full migration script in `supabase/migrations/0001_initial_schema.sql`. This creates:
-   - Tables: `profiles`, `lost_reports`, `found_reports`, `potential_matches`, `claim_requests`, `notifications`, `content_flags`
-   - Public safe view: `public_profiles` (exposes only `id`, `full_name`, `avatar_url` without leaking emails or campus IDs)
-   - Indexes, `updated_at` triggers, and automatic `handle_new_user` profile provisioning
-   - Row Level Security (RLS) policies on all tables
-   - Storage buckets (`item-images` and `avatars`) with per-user upload/delete policies
-4. (Optional) See `supabase/seed.sql` for sample queries and promoting an initial admin account (`update public.profiles set role = 'admin' where email = '...';`).
+2. Open the **SQL Editor** in your Supabase dashboard and run the migrations in exact numerical order:
+   1. `supabase/migrations/0001_initial_schema.sql` — Creates all 7 tables (`profiles`, `lost_reports`, `found_reports`, `potential_matches`, `claim_requests`, `notifications`, `content_flags`), `public_profiles` view, indexes, triggers (`updated_at`, `handle_new_user`, `protect_claim_review_integrity`), hardened RLS policies, `SECURITY DEFINER` helpers, and Storage buckets (`item-images`, `avatars`).
+   2. `supabase/migrations/0002_harden_public_profiles_view.sql` — Sets `security_invoker = true` on `public.public_profiles` and restricts `SELECT` strictly to `service_role`.
+   3. `supabase/migrations/0003_fix_database_permissions.sql` — Grants explicit `schema public`, table, sequence, and column-level privileges to `anon`, `authenticated`, and `service_role` while preserving column-level `UPDATE` restrictions.
+   4. `supabase/migrations/0004_security_hardening.sql` — Restricts Supabase Storage `INSERT` uploads to active users (`public.is_active_user(auth.uid())`).
+   5. `supabase/migrations/0005_storage_delete_active_users.sql` — Restricts Supabase Storage `DELETE` operations to active users (`public.is_active_user(auth.uid())`).
+3. (Optional) See `supabase/seed.sql` for sample queries and promoting an initial admin account (`update public.profiles set role = 'admin', is_active = true where id = '<USER_UUID>';`).
 
 ---
 
@@ -153,21 +176,35 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-### Running Tests, Lint, and Production Build
+### Running Tests, Lint, TypeScript, and Production Build
 
 ```bash
-npm test      # Runs Vitest unit & service tests
-npm run lint  # Runs ESLint
-npm run build # Runs production Next.js build
-npm start     # Serves the production build locally
+npm test             # Runs Vitest unit & route-security tests
+npm run lint         # Runs ESLint
+npx tsc --noEmit     # Runs TypeScript type checking
+npm run build        # Runs production Next.js build
+npm start            # Serves the production build locally
 ```
 
 ---
 
 ## Deployment on Vercel
 
-1. Push your repository to GitHub/GitLab/Bitbucket.
+1. Push your repository to GitHub.
 2. Import the project in [Vercel](https://vercel.com).
 3. Add all environment variables from `.env.example` in Vercel Project Settings -> Environment Variables (setting `NEXT_PUBLIC_APP_URL` to your production domain).
-4. Add your production URL + `/auth/callback` to **Supabase Authentication -> URL Configuration -> Redirect URLs**.
+4. Add `https://<your-vercel-domain>/auth/callback` (and `http://localhost:3000/auth/callback` for local dev) to **Supabase Authentication -> URL Configuration -> Redirect URLs**, and set your production **Site URL**.
 5. Deploy!
+
+---
+
+## Future Scope
+
+- Semantic/embedding-based item matching via the modular `MatcherProvider` interface.
+- Visual similarity matching for uploaded item images.
+- Institutional SSO / college domain email restriction policies.
+- Real-time push or email digest notifications for high-confidence matches.
+
+## Project Status
+
+Core application implemented, tested locally, and ready for deployment once Supabase migrations (`0001`–`0005`) and production environment variables are configured.
