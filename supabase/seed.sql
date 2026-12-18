@@ -1,0 +1,13 @@
+-- Optional SQL seed helper for testing Lost & Found Matcher in Supabase
+-- Replace the placeholder UUIDs below with actual auth.users UUIDs created in your Supabase Auth dashboard.
+--
+-- Example usage after creating two users in Supabase Auth:
+--   1. Promote an admin user:
+--      update public.profiles set role = 'admin' where email = 'admin@campus.edu';
+--
+--   2. Insert sample lost and found reports to test automatic matching:
+--      insert into public.lost_reports (user_id, item_name, category, description, last_seen_location, date_lost, color, brand)
+--      values ('<STUDENT_A_UUID>', 'Black Nike Water Bottle', 'Bottles & Drinkware', 'Matte black insulated Nike hyperfuel water bottle with small dent near the cap', 'Main Campus Library', current_date - 1, 'Black', 'Nike');
+--
+--      insert into public.found_reports (user_id, item_name, category, description, found_location, date_found, color, brand)
+--      values ('<STUDENT_B_UUID>', 'Black Water Bottle', 'Bottles & Drinkware', 'Found a matte black insulated water bottle near the 2nd floor library study tables', 'College Library 2nd Floor', current_date, 'Black', 'Nike');
